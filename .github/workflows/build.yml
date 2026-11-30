@@ -15,10 +15,12 @@ jobs:
       - name: Zip'i aç
         run: |
           unzip -oq tacticalarms.zip -d extracted
-          # zip içindeki üst klasörü bul (tacticalarms/)
           PROJECT_DIR=$(dirname "$(find extracted -maxdepth 3 -name build.gradle | head -n 1)")
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-          echo "Proje klasörü: $PROJECT_DIR"
+
+      - name: Kaynak düzeltmesi (comp_349 -> value)
+        run: |
+          sed -i 's/\.comp_349()/.value()/g' "$PROJECT_DIR/src/main/java/com/tacticalarms/entity/VehicleEntity.java"
 
       - name: Java 21 kur
         uses: actions/setup-java@v4
@@ -38,7 +40,11 @@ jobs:
 
       - name: Build (jar)
         working-directory: ${{ env.PROJECT_DIR }}
-        run: gradle build --no-daemon --stacktrace
+        run: gradle build --no-daemon 2>&1 | tee ../build.log; exit ${PIPESTATUS[0]}
+
+      - name: Sadece hataları göster
+        if: failure()
+        run: grep -n -A3 "error:" extracted/build.log | head -80
 
       - name: Jar'ı artifact olarak yükle
         uses: actions/upload-artifact@v4
